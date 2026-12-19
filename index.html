@@ -1,0 +1,1557 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D 점토나라 마우스·키보드 탐험대</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tone.js (효과음) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Canvas Confetti (완성 폭죽) -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <!-- Google Fonts: Jua & Noto Sans KR -->
+    <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background: radial-gradient(circle at 12% 16%, #FEF08A 0%, transparent 32%),
+                        radial-gradient(circle at 88% 14%, #FBCFE8 0%, transparent 36%),
+                        radial-gradient(circle at 84% 86%, #BAE6FD 0%, transparent 38%),
+                        radial-gradient(circle at 16% 84%, #BBF7D0 0%, transparent 34%),
+                        linear-gradient(155deg, #FFFBEB 0%, #F0F9FF 50%, #FDF2F8 100%);
+            user-select: none;
+            -webkit-user-select: none;
+            overflow-x: hidden;
+        }
+        .font-jua {
+            font-family: 'Jua', sans-serif;
+        }
+
+        /* 3D 점토(Claymorphism) 패널 & 버튼 스타일 */
+        .clay-panel {
+            background: linear-gradient(145deg, rgba(255, 255, 255, 0.96), rgba(248, 250, 252, 0.92));
+            border-radius: 32px;
+            border: 4px solid #FFFFFF;
+            box-shadow:
+                0 18px 36px -10px rgba(30, 41, 59, 0.14),
+                0 8px 16px -6px rgba(244, 114, 182, 0.12),
+                inset 0 6px 10px rgba(255, 255, 255, 1),
+                inset 0 -6px 12px rgba(203, 213, 225, 0.45);
+        }
+
+        .clay-btn {
+            border-radius: 22px;
+            border: 3px solid rgba(255, 255, 255, 0.92);
+            box-shadow:
+                0 7px 0 rgba(15, 23, 42, 0.14),
+                0 12px 20px rgba(15, 23, 42, 0.12),
+                inset 0 5px 8px rgba(255, 255, 255, 0.78),
+                inset 0 -4px 8px rgba(0, 0, 0, 0.14);
+            transition: all 0.15s cubic-bezier(0.34, 1.56, 0.64, 1);
+            cursor: pointer;
+        }
+        .clay-btn:hover {
+            transform: translateY(-3px) scale(1.02);
+        }
+        .clay-btn:active {
+            transform: translateY(4px) scale(0.98);
+            box-shadow:
+                0 2px 0 rgba(15, 23, 42, 0.14),
+                0 5px 10px rgba(15, 23, 42, 0.1),
+                inset 0 3px 6px rgba(255, 255, 255, 0.6),
+                inset 0 -2px 4px rgba(0, 0, 0, 0.14);
+        }
+
+        .clay-pill {
+            border-radius: 999px;
+            border: 3px solid #FFFFFF;
+            box-shadow:
+                0 6px 12px rgba(15, 23, 42, 0.1),
+                inset 0 4px 6px rgba(255, 255, 255, 0.85),
+                inset 0 -3px 6px rgba(0, 0, 0, 0.12);
+        }
+
+        /* 둥둥 떠다니는 3D 점토 배경 장식 */
+        @keyframes clayFloat {
+            0%, 100% { transform: translateY(0px) rotate(0deg); }
+            50% { transform: translateY(-11px) rotate(3deg); }
+        }
+        @keyframes mascotBounce {
+            0%, 100% { transform: translateY(0px) scale(1); }
+            50% { transform: translateY(-6px) scale(1.03); }
+        }
+        .clay-float { animation: clayFloat 5s ease-in-out infinite; }
+        .mascot-bounce { animation: mascotBounce 2.8s ease-in-out infinite; }
+
+        /* 3D 점토 비눗방울 (클릭 연습) */
+        .clay-bubble {
+            position: absolute;
+            width: 92px;
+            height: 92px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 30% 28%, #FFFFFF 0%, #BAE6FD 45%, #38BDF8 85%, #0284C7 100%);
+            border: 4px solid #FFFFFF;
+            box-shadow: 0 12px 24px rgba(2, 132, 199, 0.32), inset 0 -6px 12px rgba(3, 105, 161, 0.35);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: transform 0.12s ease;
+        }
+        .clay-bubble:active { transform: scale(0.88); }
+
+        /* 3D 점토 보물상자 (더블클릭 연습) */
+        .clay-chest {
+            border-radius: 28px;
+            background: radial-gradient(circle at 30% 25%, #FEF9C3 0%, #FACC15 60%, #CA8A04 100%);
+            border: 4px solid #FFFFFF;
+            box-shadow: 0 12px 22px rgba(202, 138, 4, 0.25), inset 0 -6px 12px rgba(161, 98, 7, 0.35);
+            cursor: pointer;
+            transition: transform 0.15s ease;
+        }
+        .clay-chest:hover { transform: scale(1.04); }
+        .clay-chest.opened {
+            background: radial-gradient(circle at 30% 25%, #DCFCE7 0%, #4ADE80 65%, #15803D 100%);
+            cursor: default;
+        }
+
+        /* 3D 점토 마법 카드 (우클릭 연습) */
+        .clay-magic-card {
+            border-radius: 28px;
+            background: radial-gradient(circle at 30% 25%, #F3E8FF 0%, #C084FC 65%, #7E22CE 100%);
+            border: 4px solid #FFFFFF;
+            box-shadow: 0 12px 22px rgba(126, 34, 206, 0.25), inset 0 -6px 12px rgba(88, 28, 135, 0.35);
+            cursor: context-menu;
+            transition: transform 0.15s ease;
+        }
+        .clay-magic-card:hover { transform: scale(1.04); }
+        .clay-magic-card.revealed {
+            background: radial-gradient(circle at 30% 25%, #FEF3C7 0%, #FB923C 65%, #C2410C 100%);
+            cursor: default;
+        }
+
+        /* 키보드 시각 가이드 키캡 */
+        .keycap-3d {
+            background: linear-gradient(180deg, #FFFFFF 0%, #F1F5F9 100%);
+            border: 3px solid #E2E8F0;
+            border-bottom-width: 6px;
+            border-radius: 14px;
+            box-shadow: 0 4px 8px rgba(15, 23, 42, 0.08);
+            font-family: 'Jua', sans-serif;
+            transition: all 0.12s ease;
+        }
+        .keycap-3d.highlight {
+            background: linear-gradient(180deg, #FEF08A 0%, #FACC15 100%);
+            border-color: #CA8A04;
+            color: #78350F;
+            transform: translateY(-3px) scale(1.06);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col text-slate-800 relative">
+
+    <!-- 배경 3D 점토 데코레이션 (구름, 해님, 무지개) -->
+    <div class="fixed inset-0 pointer-events-none overflow-hidden z-0">
+        <!-- 왼쪽 상단 3D 점토 구름 -->
+        <svg class="absolute top-14 left-3 w-36 h-24 opacity-85 clay-float" viewBox="0 0 180 110">
+            <defs>
+                <radialGradient id="bgClayWhite" cx="35%" cy="25%" r="70%">
+                    <stop offset="0%" stop-color="#FFFFFF"/><stop offset="70%" stop-color="#F1F5F9"/><stop offset="100%" stop-color="#CBD5E1"/>
+                </radialGradient>
+                <filter id="bgDrop" x="-20%" y="-20%" width="140%" height="140%">
+                    <feDropShadow dx="0" dy="8" stdDeviation="6" flood-color="#64748B" flood-opacity="0.2"/>
+                </filter>
+            </defs>
+            <g filter="url(#bgDrop)" fill="url(#bgClayWhite)">
+                <circle cx="55" cy="62" r="28"/><circle cx="90" cy="48" r="36"/><circle cx="128" cy="62" r="26"/>
+                <rect x="45" y="56" width="90" height="34" rx="17"/>
+            </g>
+        </svg>
+
+        <!-- 오른쪽 상단 3D 점토 해님 -->
+        <svg class="absolute top-16 right-4 w-28 h-28 opacity-90 clay-float" style="animation-delay: 1s;" viewBox="0 0 120 120">
+            <defs>
+                <radialGradient id="bgClaySun" cx="35%" cy="30%" r="65%">
+                    <stop offset="0%" stop-color="#FEF9C3"/><stop offset="60%" stop-color="#FACC15"/><stop offset="100%" stop-color="#EA580C"/>
+                </radialGradient>
+            </defs>
+            <g filter="url(#bgDrop)">
+                <circle cx="60" cy="60" r="36" fill="url(#bgClaySun)"/>
+                <circle cx="50" cy="54" r="3.5" fill="#78350F"/><circle cx="70" cy="54" r="3.5" fill="#78350F"/>
+                <path d="M 52 66 Q 60 74 68 66" stroke="#78350F" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+            </g>
+        </svg>
+
+        <!-- 왼쪽 하단 3D 점토 무지개 -->
+        <svg class="absolute bottom-3 left-3 w-44 h-28 opacity-80 clay-float" style="animation-delay: 1.8s;" viewBox="0 0 200 120">
+            <g filter="url(#bgDrop)" fill="none" stroke-linecap="round">
+                <path d="M 25 105 A 75 75 0 0 1 175 105" stroke="#FB7185" stroke-width="14"/>
+                <path d="M 39 105 A 61 61 0 0 1 161 105" stroke="#FACC15" stroke-width="14"/>
+                <path d="M 53 105 A 47 47 0 0 1 147 105" stroke="#4ADE80" stroke-width="14"/>
+                <path d="M 67 105 A 33 33 0 0 1 133 105" stroke="#38BDF8" stroke-width="14"/>
+            </g>
+        </svg>
+    </div>
+
+    <!-- 상단 3D 점토 헤더 -->
+    <header class="relative z-30 px-4 pt-3 pb-2">
+        <div class="max-w-6xl mx-auto clay-panel px-5 py-3 flex flex-wrap items-center justify-between gap-3 bg-gradient-to-r from-amber-100/95 via-sky-100/95 to-pink-100/95">
+            <div class="flex items-center gap-3">
+                <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-sky-400 via-indigo-400 to-purple-500 border-3 border-white flex items-center justify-center text-white text-2xl shadow-lg transform -rotate-3">
+                    🐿️
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="font-jua text-2xl sm:text-3xl text-indigo-600 drop-shadow-[0_2px_0_rgba(255,255,255,1)]">
+                            3D 점토나라 마우스·키보드 탐험대
+                        </h1>
+                        <span class="hidden md:inline-block clay-pill bg-amber-400 text-white font-jua text-xs px-3 py-1">
+                            초등 1·2학년 컴퓨터 기초
+                        </span>
+                    </div>
+                    <p class="text-xs sm:text-sm text-slate-600 font-bold hidden sm:block">
+                        다람쥐 ‘도토리’와 함께 마우스 마을 5곳과 키보드 마을 5곳을 탐험해 보아요!
+                    </p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2.5">
+                <div class="clay-pill bg-amber-100 text-amber-800 font-jua px-3.5 py-1.5 text-sm sm:text-base flex items-center gap-1.5">
+                    <span>⭐</span> <span id="starCountText">0 / 10 별</span>
+                </div>
+                <button id="soundToggleBtn" onclick="toggleSound()" class="clay-btn bg-gradient-to-b from-sky-300 to-sky-400 text-white font-jua px-3.5 py-2 text-sm sm:text-base">
+                    <span id="soundIcon">🔊</span>
+                </button>
+                <button id="homeMapBtn" onclick="showVillageMap()" class="hidden clay-btn bg-gradient-to-b from-rose-400 to-rose-500 text-white font-jua px-4 py-2 text-sm sm:text-base">
+                    🗺️ 마을 지도
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 메인 컨테이너 -->
+    <main class="relative z-10 flex-1 max-w-6xl w-full mx-auto p-4 sm:p-5 flex flex-col gap-4">
+
+        <!-- 3D 점토 캐릭터 '도토리' 안내 말풍선 바 (모든 화면 공통) -->
+        <section class="clay-panel p-3.5 sm:px-6 flex items-center gap-4 bg-gradient-to-r from-white via-amber-50/80 to-white">
+            <!-- 3D 점토 스타일 아기 다람쥐 캐릭터 SVG -->
+            <div class="w-16 h-16 sm:w-20 sm:h-20 shrink-0 mascot-bounce">
+                <svg viewBox="0 0 140 140" class="w-full h-full">
+                    <defs>
+                        <radialGradient id="sqBrown" cx="32%" cy="28%" r="68%">
+                            <stop offset="0%" stop-color="#FDE68A"/><stop offset="55%" stop-color="#D97706"/><stop offset="100%" stop-color="#78350F"/>
+                        </radialGradient>
+                        <radialGradient id="sqCream" cx="35%" cy="28%" r="65%">
+                            <stop offset="0%" stop-color="#FFFFFF"/><stop offset="70%" stop-color="#FEF3C7"/><stop offset="100%" stop-color="#FDE68A"/>
+                        </radialGradient>
+                        <filter id="sqDrop" x="-20%" y="-20%" width="140%" height="140%">
+                            <feDropShadow dx="0" dy="5" stdDeviation="4" flood-color="#451A03" flood-opacity="0.24"/>
+                        </filter>
+                    </defs>
+                    <g filter="url(#sqDrop)">
+                        <!-- 폭신한 점토 꼬리 -->
+                        <path d="M 98 96 C 132 88, 134 42, 108 38 C 92 36, 86 56, 94 70" fill="url(#sqBrown)"/>
+                        <!-- 귀 -->
+                        <circle cx="42" cy="34" r="14" fill="url(#sqBrown)"/><circle cx="42" cy="34" r="7" fill="#FBCFE8"/>
+                        <circle cx="88" cy="34" r="14" fill="url(#sqBrown)"/><circle cx="88" cy="34" r="7" fill="#FBCFE8"/>
+                        <!-- 얼굴 -->
+                        <ellipse cx="65" cy="68" rx="42" ry="36" fill="url(#sqBrown)"/>
+                        <!-- 볼주머니 -->
+                        <ellipse cx="44" cy="76" rx="18" ry="14" fill="url(#sqCream)"/>
+                        <ellipse cx="86" cy="76" rx="18" ry="14" fill="url(#sqCream)"/>
+                        <!-- 반짝 눈 & 코 -->
+                        <circle cx="50" cy="60" r="6.5" fill="#1E293B"/><circle cx="48" cy="58" r="2.5" fill="#FFFFFF"/>
+                        <circle cx="80" cy="60" r="6.5" fill="#1E293B"/><circle cx="78" cy="58" r="2.5" fill="#FFFFFF"/>
+                        <ellipse cx="65" cy="70" rx="5" ry="3.5" fill="#451A03"/>
+                        <path d="M 59 78 Q 65 84 71 78" stroke="#451A03" stroke-width="3" stroke-linecap="round" fill="none"/>
+                        <!-- 도토리 모자 잎사귀 -->
+                        <ellipse cx="68" cy="28" rx="14" ry="6" transform="rotate(-18 68 28)" fill="#4ADE80"/>
+                    </g>
+                </svg>
+            </div>
+
+            <div class="flex-1">
+                <div class="flex items-center gap-2 mb-1">
+                    <span class="clay-pill bg-amber-400 text-white font-jua text-xs px-2.5 py-0.5">안내 친구 도토리</span>
+                    <span id="mascotSubBadge" class="text-xs font-bold text-slate-400">마을 지도 탐험 중</span>
+                </div>
+                <p id="mascotSpeech" class="font-jua text-lg sm:text-xl text-slate-700 leading-snug">
+                    안녕! 나는 3D 점토나라의 다람쥐 ‘도토리’야! 아래에서 연습하고 싶은 놀이터를 눌러보자!
+                </p>
+            </div>
+        </section>
+
+        <!-- =====================================================================
+             [화면 1] 3D 점토나라 마을 지도 (마우스 마을 5 + 키보드 마을 5 = 10코스)
+             ===================================================================== -->
+        <section id="mapSection" class="flex-1 flex flex-col gap-5">
+            <!-- 상단 진행도 게이지 및 인증서 버튼 -->
+            <div class="clay-panel p-4 sm:px-6 flex flex-wrap items-center justify-between gap-4">
+                <div class="flex items-center gap-3 flex-1 min-w-[240px]">
+                    <span class="font-jua text-base sm:text-lg text-slate-700 whitespace-nowrap">탐험 진도</span>
+                    <div class="w-full bg-slate-200/90 rounded-full h-5 p-1 border-2 border-white shadow-inner">
+                        <div id="mapProgressBar" class="bg-gradient-to-r from-amber-400 via-pink-400 to-indigo-400 h-full rounded-full transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                    <span id="mapProgressPct" class="font-jua text-indigo-600 text-base sm:text-lg w-12 text-right">0%</span>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <button onclick="openCertificateModal()" id="certBtn" class="clay-btn bg-gradient-to-b from-amber-300 to-amber-400 text-amber-950 font-jua px-4 py-2 text-sm sm:text-base flex items-center gap-1.5">
+                        🏆 탐험 인증서 보기
+                    </button>
+                    <button onclick="resetAllProgress()" class="clay-btn bg-gradient-to-b from-slate-100 to-slate-200 text-slate-600 font-jua px-3.5 py-2 text-xs sm:text-sm">
+                        🔄 기록 초기화
+                    </button>
+                </div>
+            </div>
+
+            <!-- 2개 마을 구역 카드 (마우스 마을 / 키보드 마을) -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 flex-1">
+                
+                <!-- 구역 1: 🖱️ 마우스 마을 (5개 코스) -->
+                <div class="clay-panel p-5 bg-gradient-to-b from-sky-50/90 via-white to-blue-50/80 flex flex-col gap-3.5">
+                    <div class="flex items-center justify-between border-b-2 border-sky-100 pb-3">
+                        <div class="flex items-center gap-2.5">
+                            <span class="w-11 h-11 rounded-2xl bg-gradient-to-br from-sky-400 to-blue-500 text-white text-2xl flex items-center justify-center shadow border-2 border-white">
+                                🖱️
+                            </span>
+                            <div>
+                                <h2 class="font-jua text-xl sm:text-2xl text-sky-700">마우스 마을 (5단계)</h2>
+                                <p class="text-xs font-bold text-slate-500">클릭 · 더블클릭 · 우클릭 · 드래그 · 휠 굴리기</p>
+                            </div>
+                        </div>
+                        <span id="mouseVillageCount" class="clay-pill bg-sky-500 text-white font-jua text-xs sm:text-sm px-3 py-1">0/5 완료</span>
+                    </div>
+
+                    <div id="mouseCourseList" class="grid grid-cols-1 gap-3 my-auto">
+                        <!-- JS로 마우스 5개 코스 버튼 생성 -->
+                    </div>
+                </div>
+
+                <!-- 구역 2: ⌨️ 키보드 마을 (5개 코스) -->
+                <div class="clay-panel p-5 bg-gradient-to-b from-pink-50/90 via-white to-purple-50/80 flex flex-col gap-3.5">
+                    <div class="flex items-center justify-between border-b-2 border-pink-100 pb-3">
+                        <div class="flex items-center gap-2.5">
+                            <span class="w-11 h-11 rounded-2xl bg-gradient-to-br from-pink-400 to-purple-500 text-white text-2xl flex items-center justify-center shadow border-2 border-white">
+                                ⌨️
+                            </span>
+                            <div>
+                                <h2 class="font-jua text-xl sm:text-2xl text-pink-700">키보드 마을 (5단계)</h2>
+                                <p class="text-xs font-bold text-slate-500">숫자·기능키 · 한글 자모 · 한글 낱말 · 영어 · 특수기호</p>
+                            </div>
+                        </div>
+                        <span id="keyboardVillageCount" class="clay-pill bg-pink-500 text-white font-jua text-xs sm:text-sm px-3 py-1">0/5 완료</span>
+                    </div>
+
+                    <div id="keyboardCourseList" class="grid grid-cols-1 gap-3 my-auto">
+                        <!-- JS로 키보드 5개 코스 버튼 생성 -->
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- =====================================================================
+             [화면 2] 개별 훈련 놀이터 스테이지 화면
+             ===================================================================== -->
+        <section id="stageSection" class="hidden flex-1 flex flex-col gap-4">
+            <!-- 상단 미션 상태 바 -->
+            <div class="clay-panel p-3.5 sm:px-6 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <span id="stageCategoryBadge" class="clay-pill bg-sky-500 text-white font-jua px-3.5 py-1 text-sm sm:text-base">
+                        마우스 마을
+                    </span>
+                    <h2 id="stageTitleText" class="font-jua text-xl sm:text-2xl text-slate-800">
+                        1. 비눗방울 톡! 클릭하기
+                    </h2>
+                    <!-- 1단계 / 2단계 / 3단계 레벨 선택 버튼 그룹 -->
+                    <div id="levelSelectorGroup" class="flex items-center gap-1.5 bg-slate-100 p-1 rounded-2xl border-2 border-white shadow-inner">
+                        <button onclick="selectSubLevel(1)" id="subLvlBtn_1" class="font-jua text-xs sm:text-sm px-2.5 py-1 rounded-xl transition">1단계</button>
+                        <button onclick="selectSubLevel(2)" id="subLvlBtn_2" class="font-jua text-xs sm:text-sm px-2.5 py-1 rounded-xl transition">2단계</button>
+                        <button onclick="selectSubLevel(3)" id="subLvlBtn_3" class="font-jua text-xs sm:text-sm px-2.5 py-1 rounded-xl transition">3단계</button>
+                    </div>
+                </div>
+
+                <!-- 현재 미션 달성 게이지 -->
+                <div class="flex items-center gap-3 flex-1 max-w-xs">
+                    <span class="font-jua text-slate-600 text-sm whitespace-nowrap">미션 목표</span>
+                    <div class="w-full bg-slate-200 rounded-full h-5 p-1 border-2 border-white shadow-inner">
+                        <div id="stageGoalBar" class="bg-gradient-to-r from-emerald-400 to-teal-500 h-full rounded-full transition-all duration-300" style="width: 0%"></div>
+                    </div>
+                    <span id="stageGoalText" class="font-jua text-emerald-600 text-base w-12 text-right">0/5</span>
+                </div>
+
+                <button onclick="restartCurrentStage()" class="clay-btn bg-gradient-to-b from-slate-100 to-slate-200 text-slate-700 font-jua px-3.5 py-2 text-sm">
+                    🔄 다시 연습
+                </button>
+            </div>
+
+            <!-- 실제 실습 무대 보드 -->
+            <div id="arenaBoard" class="clay-panel p-4 sm:p-6 flex-1 min-h-[400px] sm:min-h-[450px] relative overflow-hidden flex flex-col items-center justify-center bg-gradient-to-b from-white via-sky-50/30 to-amber-50/40">
+                <!-- JS로 각 훈련 코스 인터랙션 렌더링 -->
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 코스 완료 축하 모달 (1·2단계 통과 시 다음 단계로, 3단계 통과 시 최종 별 획득) -->
+    <div id="stageClearModal" class="hidden fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="clay-panel p-6 sm:p-8 max-w-md w-full text-center bg-gradient-to-b from-amber-50 via-white to-pink-50">
+            <div id="clearModalEmoji" class="text-5xl mb-2 animate-bounce">🌟🐿️🎉</div>
+            <h3 id="clearModalTitle" class="font-jua text-3xl text-amber-500 mb-1">별 스티커 획득!</h3>
+            <p id="clearStageMsg" class="text-slate-600 font-bold mb-5">멋지게 미션을 성공했어요!</p>
+
+            <div class="flex flex-col sm:flex-row gap-3">
+                <button onclick="handleClearPrimaryAction()" id="nextCourseBtn" class="clay-btn bg-gradient-to-b from-emerald-400 to-emerald-500 text-white font-jua px-5 py-3 text-lg flex-1">
+                    ▶️ 다음 단계 도전!
+                </button>
+                <button onclick="closeClearModalToMap()" class="clay-btn bg-gradient-to-b from-amber-400 to-orange-400 text-white font-jua px-5 py-3 text-lg flex-1">
+                    🗺️ 지도로 돌아가기
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 탐험 완료 인증서 모달 -->
+    <div id="certModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="clay-panel p-6 sm:p-8 max-w-lg w-full text-center bg-gradient-to-b from-amber-50 via-white to-sky-50">
+            <div class="border-4 border-amber-300 rounded-3xl p-5 bg-white/95 shadow-inner mb-5">
+                <div class="text-4xl mb-1">🏅👑🏅</div>
+                <h3 class="font-jua text-2xl sm:text-3xl text-amber-600 mb-2">3D 점토나라 입력 박사 인증서</h3>
+                
+                <div class="my-3 flex items-center justify-center gap-2">
+                    <label for="studentNameInput" class="font-jua text-slate-600 text-base">이름:</label>
+                    <input type="text" id="studentNameInput" maxlength="12" placeholder="1학년 1반 김하늘"
+                        class="px-3 py-1.5 rounded-xl border-2 border-amber-300 text-center font-jua text-lg text-indigo-700 focus:outline-none focus:border-pink-400 w-48">
+                </div>
+
+                <p id="certStatusDesc" class="text-sm sm:text-base text-slate-600 font-bold leading-relaxed">
+                    위 어린이는 마우스 마을과 키보드 마을의<br>
+                    즐거운 입력 탐험에 성실히 참여하였습니다!
+                </p>
+
+                <div class="mt-4 inline-block clay-pill bg-emerald-100 text-emerald-800 font-jua px-4 py-1 text-sm" id="certStarSummary">
+                    획득한 별 스티커: 0 / 10개
+                </div>
+            </div>
+
+            <button onclick="closeCertificateModal()" class="clay-btn bg-gradient-to-b from-indigo-400 to-indigo-500 text-white font-jua px-8 py-3 text-lg w-full">
+                확인했어요! 👍
+            </button>
+        </div>
+    </div>
+
+    <script>
+        /* =========================================================================
+           1. 효과음 (Tone.js) 및 소리 켜기/끄기 제어
+           ========================================================================= */
+        let soundEnabled = true;
+        let synth = null;
+
+        function initAudio() {
+            if (!synth && window.Tone) {
+                synth = new Tone.PolySynth(Tone.Synth, {
+                    oscillator: { type: "sine" },
+                    envelope: { attack: 0.015, decay: 0.12, sustain: 0.1, release: 0.3 }
+                }).toDestination();
+                synth.volume.value = -6;
+            }
+        }
+
+        function playSound(type) {
+            if (!soundEnabled) return;
+            try {
+                initAudio();
+                if (window.Tone && Tone.context.state !== 'running') {
+                    Tone.start();
+                }
+                if (!synth) return;
+                const now = Tone.now();
+                if (type === 'good') {
+                    synth.triggerAttackRelease("E5", "32n", now);
+                    synth.triggerAttackRelease("G5", "32n", now + 0.06);
+                } else if (type === 'click') {
+                    synth.triggerAttackRelease("C5", "32n", now);
+                } else if (type === 'err') {
+                    synth.triggerAttackRelease("D4", "16n", now);
+                } else if (type === 'win') {
+                    synth.triggerAttackRelease("C5", "8n", now);
+                    synth.triggerAttackRelease("E5", "8n", now + 0.12);
+                    synth.triggerAttackRelease("G5", "8n", now + 0.24);
+                    synth.triggerAttackRelease("C6", "4n", now + 0.36);
+                }
+            } catch (e) {}
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            document.getElementById('soundIcon').textContent = soundEnabled ? '🔊' : '🔇';
+            if (soundEnabled) playSound('click');
+        }
+
+        /* =========================================================================
+           2. 10개 체계적 수업 코스 정의 (각 코스마다 1단계 -> 2단계 -> 3단계 구성)
+           ========================================================================= */
+        const COURSES = [
+            // ---------- [마우스 마을 5단계 × 3레벨] ----------
+            {
+                id: 'm_click',
+                village: 'mouse',
+                num: 1,
+                icon: '🫧',
+                title: '비눗방울 톡! 클릭하기',
+                subtitle: '1단계 큰 방울 → 2단계 보통 방울 → 3단계 움직이는 방울',
+                levels: {
+                    1: { goal: 5, size: 96, moving: false, guide: '[1단계] 커다란 3D 점토 비눗방울 5개를 마우스 왼쪽 버튼으로 톡! 클릭해 터뜨려 보자!' },
+                    2: { goal: 7, size: 76, moving: false, guide: '[2단계] 조금 작아진 비눗방울 7개를 정확하게 조준해서 클릭해 보자!' },
+                    3: { goal: 8, size: 74, moving: true, guide: '[3단계 도전] 둥둥 움직이는 비눗방울 8개를 따라가며 멋지게 클릭해 보자!' }
+                }
+            },
+            {
+                id: 'm_dblclick',
+                village: 'mouse',
+                num: 2,
+                icon: '🎁',
+                title: '보물상자 더블클릭',
+                subtitle: '1단계 상자 4개 → 2단계 상자 6개 → 3단계 상자 8개',
+                levels: {
+                    1: { goal: 4, guide: '[1단계] 노란 보물상자 4개를 왼쪽 버튼으로 "딸깍딸깍!" 빠르게 두 번 눌러 열어보자!' },
+                    2: { goal: 6, guide: '[2단계] 보물상자가 6개로 늘어났어! 빠르게 더블클릭해서 모두 열어보자!' },
+                    3: { goal: 8, guide: '[3단계 도전] 와! 보물상자 8개를 모두 더블클릭해서 숨은 선물을 찾아보자!' }
+                }
+            },
+            {
+                id: 'm_rightclick',
+                village: 'mouse',
+                num: 3,
+                icon: '🃏',
+                title: '마법 카드 오른쪽 클릭',
+                subtitle: '1단계 카드 4장 → 2단계 카드 6장 → 3단계 카드 8장',
+                levels: {
+                    1: { goal: 4, guide: '[1단계] 보라색 마법 카드 4장을 마우스 오른쪽 버튼으로 1번 눌러 동물 친구를 찾아보자!' },
+                    2: { goal: 6, guide: '[2단계] 마법 카드 6장을 오른쪽 버튼으로 눌러 숨은 친구들을 모두 깨워보자!' },
+                    3: { goal: 8, guide: '[3단계 도전] 가운뎃손가락으로 오른쪽 버튼을 톡! 카드 8장을 모두 뒤집어 보자!' }
+                }
+            },
+            {
+                id: 'm_drag',
+                village: 'mouse',
+                num: 4,
+                icon: '🧺',
+                title: '끌어서 옮기기 드래그',
+                subtitle: '1단계 과일 4개 → 2단계 장난감 6개 → 3단계 동물 집 찾아주기',
+                levels: {
+                    1: { goal: 4, mode: 'single', guide: '[1단계] 달콤한 점토 과일 4개를 마우스로 꾹 누른 채 오른쪽 바구니로 끌어다 놓자!' },
+                    2: { goal: 6, mode: 'toys', guide: '[2단계] 흩어진 장난감 6개를 모두 끌어다 장난감 상자 안에 깔끔히 정리해 보자!' },
+                    3: { goal: 6, mode: 'sort', guide: '[3단계 도전] 하늘 친구는 구름 집으로, 바다 친구는 파도 집으로 알맞게 끌어다 주자!' }
+                }
+            },
+            {
+                id: 'm_wheel',
+                village: 'mouse',
+                num: 5,
+                icon: '🎈',
+                title: '열기구 휠 굴리기',
+                subtitle: '1단계 구름 하늘 → 2단계 무지개 하늘 → 3단계 반짝 우주 여행',
+                levels: {
+                    1: { goal: 100, dest: '구름 위 하늘', guide: '[1단계] 마우스 가운데 휠을 위로 데굴데굴 굴려 구름 위 하늘까지 올라가 보자!' },
+                    2: { goal: 170, dest: '무지개 궁전', guide: '[2단계] 휠을 더 힘차게 굴려서 무지개 궁전 높이까지 열기구를 띄워보자!' },
+                    3: { goal: 250, dest: '반짝이는 우주', guide: '[3단계 도전] 최고 높이! 휠을 끝까지 굴려 별이 빛나는 우주까지 날아오르자!' }
+                }
+            },
+
+            // ---------- [키보드 마을 5단계 × 3레벨] ----------
+            {
+                id: 'k_num_func',
+                village: 'keyboard',
+                num: 1,
+                icon: '🔢',
+                title: '숫자키 & 기능키 익히기',
+                subtitle: '1단계 기초 6개 → 2단계 숫자·기능 8개 → 3단계 방향키 포함 10개',
+                levels: {
+                    1: { goal: 6, guide: '[1단계] 키보드 위쪽 숫자키와 큰 기능키(Space, Enter, Backspace) 6개를 눌러보자!' },
+                    2: { goal: 8, guide: '[2단계] 숫자(0~9)와 기능키를 조금 더 빠르게 8개 찾아 눌러보자!' },
+                    3: { goal: 10, guide: '[3단계 도전] 방향키(↑ ↓ ← →)와 숫자·기능키까지 총 10개 글쇠를 정복해 보자!' }
+                }
+            },
+            {
+                id: 'k_hangul_jamo',
+                village: 'keyboard',
+                num: 2,
+                icon: 'ㄱ',
+                title: '한글 자음·모음 자리 찾기',
+                subtitle: '1단계 기초 자모 6개 → 2단계 쌍자음·이중모음 8개 → 3단계 10개 도전',
+                levels: {
+                    1: { goal: 6, guide: '[1단계] 기초 한글 자음과 모음 6개를 키보드에서 찾아 입력해 보자!' },
+                    2: { goal: 8, guide: '[2단계] Shift를 누르는 쌍자음(ㄲ, ㄸ, ㅆ)과 이중모음(ㅐ, ㅔ)까지 8개 쳐보자!' },
+                    3: { goal: 10, guide: '[3단계 도전] 다양한 한글 자음과 모음 10개를 실수 없이 빠르게 입력해 보자!' }
+                }
+            },
+            {
+                id: 'k_hangul_word',
+                village: 'keyboard',
+                num: 3,
+                icon: '🍎',
+                title: '예쁜 한글 낱말 따라 쓰기',
+                subtitle: '1단계 두 글자 낱말 → 2단계 세 글자 낱말 → 3단계 짧은 문장 쓰기',
+                levels: {
+                    1: { goal: 5, guide: '[1단계] 그림과 함께 나오는 두 글자 한글 낱말 5개를 입력하고 Enter를 눌러보자!' },
+                    2: { goal: 6, guide: '[2단계] 이번엔 받침과 세 글자가 들어간 한글 낱말 6개를 멋지게 입력해 보자!' },
+                    3: { goal: 6, guide: '[3단계 도전] 띄어쓰기(Space)를 사용해서 짧은 문장 6개를 똑같이 따라 써 보자!' }
+                }
+            },
+            {
+                id: 'k_english',
+                village: 'keyboard',
+                num: 4,
+                icon: '🔤',
+                title: '영어 알파벳 & 기초 영단어',
+                subtitle: '1단계 짧은 영단어 5개 → 2단계 긴 영단어 6개 → 3단계 대문자 영단어 6개',
+                levels: {
+                    1: { goal: 5, guide: '[1단계] [한/영] 키를 눌러 영어로 바꾼 뒤 짧은 기초 영단어 5개를 입력해 보자!' },
+                    2: { goal: 6, guide: '[2단계] 조금 더 긴 영단어 6개를 철자에 주의하며 입력하고 Enter를 눌러보자!' },
+                    3: { goal: 6, guide: '[3단계 도전] 첫 글자를 Shift로 대문자로 만들어 영단어 6개를 입력해 보자!' }
+                }
+            },
+            {
+                id: 'k_symbol',
+                village: 'keyboard',
+                num: 5,
+                icon: '✨',
+                title: 'Shift(시프트)와 특수기호',
+                subtitle: '1단계 기초 기호 5개 → 2단계 괄호·기호 6개 → 3단계 표정 이모티콘 5개',
+                levels: {
+                    1: { goal: 5, guide: '[1단계] Shift 키를 꾹 누른 채 위쪽 숫자키를 눌러 기초 특수기호 5개를 만들어보자!' },
+                    2: { goal: 6, guide: '[2단계] 괄호 ( ) 와 다양한 특수기호 6개를 Shift 키와 함께 입력해 보자!' },
+                    3: { goal: 5, guide: '[3단계 도전] 특수기호를 조합해서 귀여운 표정 이모티콘(^_^ 등) 5개를 만들어보자!' }
+                }
+            }
+        ];
+
+        /* =========================================================================
+           3. 상태 관리 (코스 완료 + 각 코스별 클리어한 최고 단계 1~3 저장)
+           ========================================================================= */
+        const STORAGE_KEY = 'clay_mk_adventure_v2';
+        let completedSet = new Set();
+        let subLevelProgressMap = {}; // { m_click: 2, ... } 각 코스에서 클리어한 단계 수
+        let currentCourse = COURSES[0];
+        let currentSubLevel = 1; // 1, 2, 3단계
+        let stageProgress = 0;
+        let isStageFinished = false;
+        let activeKeyListener = null;
+        let activeMoveTimer = null;
+
+        function loadProgress() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const data = JSON.parse(raw);
+                    completedSet = new Set(data.completed || []);
+                    subLevelProgressMap = data.subLevels || {};
+                }
+            } catch (e) {}
+        }
+
+        function saveProgress() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify({
+                    completed: [...completedSet],
+                    subLevels: subLevelProgressMap
+                }));
+            } catch (e) {}
+        }
+
+        function setMascotMessage(speech, badgeText = null) {
+            document.getElementById('mascotSpeech').textContent = speech;
+            if (badgeText) {
+                document.getElementById('mascotSubBadge').textContent = badgeText;
+            }
+        }
+
+        function getCurrentLevelConfig() {
+            return currentCourse.levels[currentSubLevel];
+        }
+
+        /* =========================================================================
+           4. 마을 지도 렌더링
+           ========================================================================= */
+        function renderVillageMap() {
+            const mouseCourses = COURSES.filter(c => c.village === 'mouse');
+            const keyboardCourses = COURSES.filter(c => c.village === 'keyboard');
+
+            const renderBtn = (c, themeColor) => {
+                const done = completedSet.has(c.id);
+                const clearedSub = subLevelProgressMap[c.id] || 0;
+                const starsBadge = done
+                    ? '⭐⭐⭐ 마스터!'
+                    : (clearedSub > 0 ? `${'⭐'.repeat(clearedSub)}${'☆'.repeat(3 - clearedSub)} (${clearedSub}/3단계)` : '☆☆☆ (0/3단계)');
+
+                return `
+                    <button onclick="startCourse('${c.id}', 1)"
+                        class="clay-btn p-3.5 text-left flex items-center justify-between gap-3 ${done ? 'bg-gradient-to-r from-emerald-50 to-teal-50 ring-2 ring-emerald-400' : 'bg-white'}">
+                        <div class="flex items-center gap-3">
+                            <div class="w-12 h-12 rounded-2xl bg-gradient-to-br ${themeColor} text-white font-jua text-2xl flex items-center justify-center shadow border-2 border-white shrink-0">
+                                ${c.icon}
+                            </div>
+                            <div>
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <span class="font-jua text-xs px-2 py-0.5 rounded-full ${done ? 'bg-emerald-500 text-white' : 'bg-slate-200 text-slate-600'}">
+                                        코스 ${c.num}
+                                    </span>
+                                    <h3 class="font-jua text-base sm:text-lg text-slate-800">${c.title}</h3>
+                                </div>
+                                <p class="text-xs text-slate-500 font-bold mt-0.5">${c.subtitle}</p>
+                            </div>
+                        </div>
+                        <div class="text-right shrink-0">
+                            <div class="font-jua text-xs sm:text-sm ${done ? 'text-amber-500' : 'text-slate-400'}">${starsBadge}</div>
+                            <div class="text-lg mt-0.5">${done ? '🏆' : '▶️'}</div>
+                        </div>
+                    </button>
+                `;
+            };
+
+            document.getElementById('mouseCourseList').innerHTML = mouseCourses.map(c => renderBtn(c, 'from-sky-400 to-blue-500')).join('');
+            document.getElementById('keyboardCourseList').innerHTML = keyboardCourses.map(c => renderBtn(c, 'from-pink-400 to-purple-500')).join('');
+
+            const mDone = mouseCourses.filter(c => completedSet.has(c.id)).length;
+            const kDone = keyboardCourses.filter(c => completedSet.has(c.id)).length;
+            const totalDone = completedSet.size;
+            const pct = Math.round((totalDone / COURSES.length) * 100);
+
+            document.getElementById('mouseVillageCount').textContent = `${mDone}/5 완료`;
+            document.getElementById('keyboardVillageCount').textContent = `${kDone}/5 완료`;
+            document.getElementById('starCountText').textContent = `${totalDone} / 10 별`;
+            document.getElementById('mapProgressBar').style.width = `${pct}%`;
+            document.getElementById('mapProgressPct').textContent = `${pct}%`;
+        }
+
+        function showVillageMap() {
+            cleanupStageEvents();
+            playSound('click');
+            document.getElementById('stageSection').classList.add('hidden');
+            document.getElementById('mapSection').classList.remove('hidden');
+            document.getElementById('homeMapBtn').classList.add('hidden');
+            setMascotMessage('안녕! 나는 3D 점토나라의 다람쥐 ‘도토리’야! 각 놀이터마다 1·2·3단계가 준비되어 있어!', '마을 지도 탐험 중');
+            renderVillageMap();
+        }
+
+        function resetAllProgress() {
+            completedSet.clear();
+            subLevelProgressMap = {};
+            saveProgress();
+            playSound('click');
+            renderVillageMap();
+            setMascotMessage('탐험 기록을 깨끗하게 초기화했어! 처음부터 다시 1·2·3단계 별을 모아보자!', '기록 초기화 완료');
+        }
+
+        /* =========================================================================
+           5. 코스 실행 및 1·2·3단계 레벨 전환 엔진
+           ========================================================================= */
+        function cleanupStageEvents() {
+            if (activeKeyListener) {
+                window.removeEventListener('keydown', activeKeyListener);
+                activeKeyListener = null;
+            }
+            if (activeMoveTimer) {
+                clearInterval(activeMoveTimer);
+                activeMoveTimer = null;
+            }
+        }
+
+        function updateSubLevelButtonsUI() {
+            const clearedSub = subLevelProgressMap[currentCourse.id] || 0;
+            [1, 2, 3].forEach(lvl => {
+                const btn = document.getElementById(`subLvlBtn_${lvl}`);
+                const isCleared = clearedSub >= lvl;
+                const isActive = currentSubLevel === lvl;
+
+                btn.textContent = isCleared ? `${lvl}단계 ⭐` : `${lvl}단계`;
+                if (isActive) {
+                    btn.className = 'font-jua text-xs sm:text-sm px-3 py-1 rounded-xl bg-gradient-to-r from-amber-400 to-orange-400 text-white shadow transition';
+                } else if (isCleared) {
+                    btn.className = 'font-jua text-xs sm:text-sm px-2.5 py-1 rounded-xl bg-emerald-100 text-emerald-700 hover:bg-emerald-200 transition';
+                } else {
+                    btn.className = 'font-jua text-xs sm:text-sm px-2.5 py-1 rounded-xl text-slate-600 hover:bg-white transition';
+                }
+            });
+        }
+
+        function selectSubLevel(lvl) {
+            startCourse(currentCourse.id, lvl);
+        }
+
+        function startCourse(courseId, subLevel = 1) {
+            cleanupStageEvents();
+            playSound('click');
+            currentCourse = COURSES.find(c => c.id === courseId);
+            currentSubLevel = subLevel;
+            stageProgress = 0;
+            isStageFinished = false;
+
+            const lvlCfg = getCurrentLevelConfig();
+
+            document.getElementById('mapSection').classList.add('hidden');
+            document.getElementById('stageSection').classList.remove('hidden');
+            document.getElementById('homeMapBtn').classList.remove('hidden');
+
+            const badge = document.getElementById('stageCategoryBadge');
+            if (currentCourse.village === 'mouse') {
+                badge.textContent = '🖱️ 마우스 마을';
+                badge.className = 'clay-pill bg-sky-500 text-white font-jua px-3.5 py-1 text-sm sm:text-base';
+            } else {
+                badge.textContent = '⌨️ 키보드 마을';
+                badge.className = 'clay-pill bg-pink-500 text-white font-jua px-3.5 py-1 text-sm sm:text-base';
+            }
+
+            document.getElementById('stageTitleText').textContent = `${currentCourse.num}. ${currentCourse.title}`;
+            updateSubLevelButtonsUI();
+            setMascotMessage(lvlCfg.guide, `코스 ${currentCourse.num} · ${currentSubLevel}단계 도전 중`);
+            updateStageGoalUI();
+
+            const board = document.getElementById('arenaBoard');
+            board.innerHTML = '';
+
+            // 코스별 모듈 실행 (현재 subLevel 반영)
+            switch (currentCourse.id) {
+                case 'm_click': initMouseClick(board, lvlCfg); break;
+                case 'm_dblclick': initMouseDblClick(board, lvlCfg); break;
+                case 'm_rightclick': initMouseRightClick(board, lvlCfg); break;
+                case 'm_drag': initMouseDrag(board, lvlCfg); break;
+                case 'm_wheel': initMouseWheel(board, lvlCfg); break;
+                case 'k_num_func': initKeyNumFunc(board, lvlCfg); break;
+                case 'k_hangul_jamo': initKeyHangulJamo(board, lvlCfg); break;
+                case 'k_hangul_word': initKeyTextInput(board, 'hangul', lvlCfg); break;
+                case 'k_english': initKeyTextInput(board, 'english', lvlCfg); break;
+                case 'k_symbol': initKeyTextInput(board, 'symbol', lvlCfg); break;
+            }
+        }
+
+        function restartCurrentStage() {
+            startCourse(currentCourse.id, currentSubLevel);
+        }
+
+        function updateStageGoalUI() {
+            const goal = getCurrentLevelConfig().goal;
+            const pct = Math.min(100, Math.round((stageProgress / goal) * 100));
+            document.getElementById('stageGoalBar').style.width = `${pct}%`;
+            if (currentCourse.id === 'm_wheel') {
+                document.getElementById('stageGoalText').textContent = `${pct}%`;
+            } else {
+                document.getElementById('stageGoalText').textContent = `${stageProgress}/${goal}`;
+            }
+        }
+
+        function advanceStageProgress(step = 1, praiseText = null) {
+            if (isStageFinished) return;
+            const goal = getCurrentLevelConfig().goal;
+            stageProgress = Math.min(goal, stageProgress + step);
+            updateStageGoalUI();
+
+            if (praiseText) {
+                setMascotMessage(praiseText);
+            }
+
+            if (stageProgress >= goal) {
+                isStageFinished = true;
+                cleanupStageEvents();
+
+                // 현재 단계 클리어 기록 저장
+                const prevMax = subLevelProgressMap[currentCourse.id] || 0;
+                if (currentSubLevel > prevMax) {
+                    subLevelProgressMap[currentCourse.id] = currentSubLevel;
+                }
+                if (currentSubLevel === 3) {
+                    completedSet.add(currentCourse.id);
+                }
+                saveProgress();
+                updateSubLevelButtonsUI();
+                playSound('win');
+
+                if (window.confetti) {
+                    confetti({ particleCount: currentSubLevel === 3 ? 110 : 65, spread: 75, origin: { y: 0.6 } });
+                }
+
+                setTimeout(() => {
+                    const nextBtn = document.getElementById('nextCourseBtn');
+                    const titleEl = document.getElementById('clearModalTitle');
+                    const msgEl = document.getElementById('clearStageMsg');
+                    const emojiEl = document.getElementById('clearModalEmoji');
+
+                    if (currentSubLevel < 3) {
+                        // 1단계 또는 2단계 완료 시 -> 다음 단계(2단계, 3단계) 유도
+                        emojiEl.textContent = '✨🐿️👏';
+                        titleEl.textContent = `${currentSubLevel}단계 통과!`;
+                        msgEl.textContent = `멋져요! 이제 조금 더 신나는 [${currentSubLevel + 1}단계]에 도전해 볼까요?`;
+                        nextBtn.textContent = `⬆️ ${currentSubLevel + 1}단계 도전하기!`;
+                        nextBtn.classList.remove('hidden');
+                    } else {
+                        // 3단계까지 모두 완료 -> 코스 완전 마스터!
+                        emojiEl.textContent = '🌟👑🎉';
+                        titleEl.textContent = '3단계 모두 완성! 별 획득!';
+                        msgEl.textContent = `[${currentCourse.title}] 1·2·3단계를 모두 마스터했어요!`;
+                        const idx = COURSES.findIndex(c => c.id === currentCourse.id);
+                        if (idx >= COURSES.length - 1) {
+                            nextBtn.classList.add('hidden');
+                        } else {
+                            nextBtn.textContent = '▶️ 다음 놀이터로 이동!';
+                            nextBtn.classList.remove('hidden');
+                        }
+                    }
+
+                    document.getElementById('stageClearModal').classList.remove('hidden');
+                }, 400);
+            }
+        }
+
+        function closeClearModalToMap() {
+            document.getElementById('stageClearModal').classList.add('hidden');
+            showVillageMap();
+        }
+
+        function handleClearPrimaryAction() {
+            document.getElementById('stageClearModal').classList.add('hidden');
+            if (currentSubLevel < 3) {
+                startCourse(currentCourse.id, currentSubLevel + 1);
+            } else {
+                const idx = COURSES.findIndex(c => c.id === currentCourse.id);
+                if (idx < COURSES.length - 1) {
+                    startCourse(COURSES[idx + 1].id, 1);
+                } else {
+                    showVillageMap();
+                }
+            }
+        }
+
+        function openCertificateModal() {
+            playSound('click');
+            const count = completedSet.size;
+            document.getElementById('certStarSummary').textContent = `마스터한 별 스티커: ${count} / 10개`;
+            document.getElementById('certStatusDesc').innerHTML = count === 10
+                ? '와아! 10개 놀이터의 1·2·3단계를 모두 완료한<br><span class="text-rose-500">최고의 3D 점토나라 입력 박사</span>로 임명합니다!'
+                : '위 어린이는 마우스 마을과 키보드 마을의<br>단계별 입력 탐험에 성실히 참여하고 있습니다!';
+            document.getElementById('certModal').classList.remove('hidden');
+        }
+
+        function closeCertificateModal() {
+            playSound('click');
+            document.getElementById('certModal').classList.add('hidden');
+        }
+
+        /* =========================================================================
+           6. 마우스 마을 5개 훈련 모듈 (각각 1·2·3단계 난이도 반영)
+           ========================================================================= */
+        // [마우스 1] 비눗방울 톡! 클릭 (1단계 큰 방울, 2단계 보통 방울, 3단계 움직이는 방울)
+        function initMouseClick(board, cfg) {
+            function spawnBubble() {
+                if (activeMoveTimer) {
+                    clearInterval(activeMoveTimer);
+                    activeMoveTimer = null;
+                }
+                board.innerHTML = '';
+                if (isStageFinished) return;
+
+                const bubble = document.createElement('div');
+                bubble.className = 'clay-bubble';
+                bubble.style.width = `${cfg.size}px`;
+                bubble.style.height = `${cfg.size}px`;
+                bubble.innerHTML = `<span class="text-2xl sm:text-3xl">🫧</span><span class="font-jua text-xs sm:text-sm text-white drop-shadow">톡!</span>`;
+
+                const bw = board.clientWidth || 600;
+                const bh = board.clientHeight || 400;
+                let x = 24 + Math.random() * Math.max(40, bw - cfg.size - 48);
+                let y = 24 + Math.random() * Math.max(40, bh - cfg.size - 48);
+                bubble.style.left = `${x}px`;
+                bubble.style.top = `${y}px`;
+
+                // 3단계: 비눗방울이 부드럽게 둥둥 움직임
+                if (cfg.moving) {
+                    let vx = (Math.random() > 0.5 ? 1 : -1) * 1.8;
+                    let vy = (Math.random() > 0.5 ? 1 : -1) * 1.4;
+                    activeMoveTimer = setInterval(() => {
+                        x += vx;
+                        y += vy;
+                        if (x <= 12 || x >= bw - cfg.size - 12) vx *= -1;
+                        if (y <= 12 || y >= bh - cfg.size - 12) vy *= -1;
+                        bubble.style.left = `${x}px`;
+                        bubble.style.top = `${y}px`;
+                    }, 24);
+                }
+
+                bubble.onclick = () => {
+                    playSound('good');
+                    advanceStageProgress(1, `팡! 아주 정확하게 클릭했어! (${stageProgress + 1}/${cfg.goal})`);
+                    spawnBubble();
+                };
+                board.appendChild(bubble);
+            }
+            spawnBubble();
+        }
+
+        // [마우스 2] 보물상자 더블클릭 (1단계 4개, 2단계 6개, 3단계 8개)
+        function initMouseDblClick(board, cfg) {
+            const allItems = [
+                { icon: '🐶', name: '점토 강아지' },
+                { icon: '🎂', name: '딸기 케이크' },
+                { icon: '🚀', name: '우주 로켓' },
+                { icon: '👑', name: '황금 왕관' },
+                { icon: '🦄', name: '아기 유니콘' },
+                { icon: '🌈', name: '무지개 구슬' },
+                { icon: '🧸', name: '곰돌이 인형' },
+                { icon: '💎', name: '반짝 보석' }
+            ];
+            const items = allItems.slice(0, cfg.goal);
+            const grid = document.createElement('div');
+            grid.className = 'grid grid-cols-2 sm:grid-cols-4 gap-3.5 w-full max-w-3xl';
+
+            items.forEach(item => {
+                const box = document.createElement('div');
+                box.className = 'clay-chest h-32 sm:h-36 flex flex-col items-center justify-center gap-1.5 p-2.5 text-center';
+                box.innerHTML = `<span class="text-3xl sm:text-4xl">🎁</span><span class="font-jua text-sm sm:text-base text-amber-950">더블클릭!</span>`;
+                let opened = false;
+
+                box.onclick = () => {
+                    if (opened) return;
+                    playSound('err');
+                    setMascotMessage('한 번만 눌렀어! 왼쪽 버튼을 "딸깍딸깍!" 빠르게 두 번 눌러보자!');
+                };
+
+                box.ondblclick = () => {
+                    if (opened) return;
+                    opened = true;
+                    box.classList.add('opened');
+                    box.innerHTML = `<span class="text-3xl sm:text-4xl">${item.icon}</span><span class="font-jua text-sm sm:text-base text-white drop-shadow">${item.name}</span>`;
+                    playSound('good');
+                    advanceStageProgress(1, `우와! [${item.name}] 보물상자를 열었어!`);
+                };
+                grid.appendChild(box);
+            });
+            board.appendChild(grid);
+        }
+
+        // [마우스 3] 마법 카드 오른쪽 클릭 (1단계 4장, 2단계 6장, 3단계 8장)
+        function initMouseRightClick(board, cfg) {
+            const allAnimals = [
+                { icon: '🐰', name: '아기 토끼' },
+                { icon: '🐧', name: '꼬마 펭귄' },
+                { icon: '🦁', name: '아기 사자' },
+                { icon: '🦄', name: '아기 유니콘' },
+                { icon: '🐼', name: '귀염 판다' },
+                { icon: '🦊', name: '꼬마 여우' },
+                { icon: '🐨', name: '잠꾸러기 코알라' },
+                { icon: '🐬', name: '점프 돌고래' }
+            ];
+            const animals = allAnimals.slice(0, cfg.goal);
+            const grid = document.createElement('div');
+            grid.className = 'grid grid-cols-2 sm:grid-cols-4 gap-3.5 w-full max-w-3xl';
+
+            animals.forEach(ani => {
+                const card = document.createElement('div');
+                card.className = 'clay-magic-card h-32 sm:h-36 flex flex-col items-center justify-center gap-1.5 p-2.5 text-center';
+                card.innerHTML = `<span class="text-3xl sm:text-4xl">🃏</span><span class="font-jua text-sm sm:text-base text-white">오른쪽 클릭!</span>`;
+                let revealed = false;
+
+                card.onclick = () => {
+                    if (revealed) return;
+                    playSound('err');
+                    setMascotMessage('그건 왼쪽 버튼이야! 가운뎃손가락으로 마우스의 오른쪽 버튼을 눌러보자!');
+                };
+
+                card.oncontextmenu = (e) => {
+                    e.preventDefault();
+                    if (revealed) return;
+                    revealed = true;
+                    card.classList.add('revealed');
+                    card.innerHTML = `<span class="text-3xl sm:text-4xl">${ani.icon}</span><span class="font-jua text-sm sm:text-base text-white drop-shadow">${ani.name}</span>`;
+                    playSound('good');
+                    advanceStageProgress(1, `멋져! 오른쪽 버튼으로 [${ani.name}] 친구를 찾았어!`);
+                };
+                grid.appendChild(card);
+            });
+            board.appendChild(grid);
+        }
+
+        // [마우스 4] 드래그 앤 드롭 (1단계 과일 4개, 2단계 장난감 6개, 3단계 하늘/바다 분류 6개)
+        function initMouseDrag(board, cfg) {
+            if (cfg.mode === 'sort') {
+                // 3단계: 2개의 목표 상자(구름 집 / 파도 집)에 알맞게 분류해서 드래그
+                const critters = [
+                    { id: 'c1', icon: '🦅', name: '독수리', group: 'sky' },
+                    { id: 'c2', icon: '🐠', name: '열대어', group: 'sea' },
+                    { id: 'c3', icon: '🦋', name: '호랑나비', group: 'sky' },
+                    { id: 'c4', icon: '🐙', name: '아기 문어', group: 'sea' },
+                    { id: 'c5', icon: '🐝', name: '꿀벌', group: 'sky' },
+                    { id: 'c6', icon: '🐳', name: '아기 고래', group: 'sea' }
+                ];
+
+                const wrap = document.createElement('div');
+                wrap.className = 'grid grid-cols-1 md:grid-cols-3 gap-4 w-full max-w-4xl items-center';
+
+                const leftBox = document.createElement('div');
+                leftBox.className = 'bg-white/90 rounded-3xl p-4 border-4 border-amber-100 flex flex-col gap-2 items-center shadow-inner';
+                leftBox.innerHTML = `<div class="font-jua text-sm sm:text-base text-amber-700 mb-1">친구들을 알맞은 집으로 끌어줘!</div>`;
+
+                const makeDropZone = (groupKey, title, emoji, bgClass, borderClass) => {
+                    const zone = document.createElement('div');
+                    zone.className = `${bgClass} rounded-3xl p-4 border-4 border-dashed ${borderClass} min-h-[250px] flex flex-col items-center justify-center gap-2 transition`;
+                    zone.innerHTML = `<div class="text-4xl">${emoji}</div><div class="font-jua text-base sm:text-lg text-slate-700">${title}</div>`;
+
+                    zone.ondragover = (e) => { e.preventDefault(); zone.classList.add('scale-[1.03]'); };
+                    zone.ondragleave = () => { zone.classList.remove('scale-[1.03]'); };
+                    zone.ondrop = (e) => {
+                        e.preventDefault();
+                        zone.classList.remove('scale-[1.03]');
+                        const id = e.dataTransfer.getData('text/plain');
+                        const el = document.getElementById(id);
+                        if (!el || el.dataset.done === '1') return;
+                        if (el.dataset.group === groupKey) {
+                            el.dataset.done = '1';
+                            el.draggable = false;
+                            el.classList.add('opacity-60', 'scale-90');
+                            zone.appendChild(el);
+                            playSound('good');
+                            advanceStageProgress(1, `딩동댕! [${el.dataset.name}] 친구를 알맞은 집에 데려다주었어!`);
+                        } else {
+                            playSound('err');
+                            setMascotMessage(`앗! [${el.dataset.name}] 친구는 다른 집을 좋아해! 다시 확인해 보자!`);
+                        }
+                    };
+                    return zone;
+                };
+
+                const skyZone = makeDropZone('sky', '☁️ 구름 하늘 집', '🌤️', 'bg-sky-50/90', 'border-sky-300');
+                const seaZone = makeDropZone('sea', '🌊 파도 바다 집', '🐚', 'bg-indigo-50/90', 'border-indigo-300');
+
+                critters.forEach(c => {
+                    const item = document.createElement('div');
+                    item.id = c.id;
+                    item.draggable = true;
+                    item.dataset.group = c.group;
+                    item.dataset.name = c.name;
+                    item.className = 'clay-btn bg-gradient-to-r from-amber-100 to-yellow-100 px-4 py-1.5 font-jua text-base text-slate-700 flex items-center gap-2 w-44 justify-center cursor-grab';
+                    item.innerHTML = `<span class="text-xl">${c.icon}</span><span>${c.name}</span>`;
+                    item.ondragstart = (e) => e.dataTransfer.setData('text/plain', c.id);
+                    leftBox.appendChild(item);
+                });
+
+                wrap.appendChild(leftBox);
+                wrap.appendChild(skyZone);
+                wrap.appendChild(seaZone);
+                board.appendChild(wrap);
+                return;
+            }
+
+            // 1단계(과일 4개) 또는 2단계(장난감 6개)
+            const list = cfg.mode === 'toys'
+                ? [
+                    { id: 't1', icon: '🧸', name: '곰인형' },
+                    { id: 't2', icon: '🚗', name: '장난감 차' },
+                    { id: 't3', icon: '⚽', name: '축구공' },
+                    { id: 't4', icon: '🤖', name: '로봇 친구' },
+                    { id: 't5', icon: '🎨', name: '물감 팔레트' },
+                    { id: 't6', icon: '🚂', name: '꼬마 기차' }
+                ]
+                : [
+                    { id: 'f1', icon: '🍎', name: '빨간 사과' },
+                    { id: 'f2', icon: '🍌', name: '노란 바나나' },
+                    { id: 'f3', icon: '🍓', name: '달콤 딸기' },
+                    { id: 'f4', icon: '🍊', name: '새콤 귤' }
+                ];
+
+            const boxTitle = cfg.mode === 'toys' ? '🧸 장난감 정리 상자' : '🧺 점토 과일 바구니';
+            const wrap = document.createElement('div');
+            wrap.className = 'grid grid-cols-1 sm:grid-cols-2 gap-6 w-full max-w-3xl items-center';
+
+            const leftBox = document.createElement('div');
+            leftBox.className = 'bg-white/90 rounded-3xl p-4 border-4 border-amber-100 grid grid-cols-2 gap-2.5 items-center shadow-inner';
+            leftBox.innerHTML = `<div class="col-span-2 text-center font-jua text-sm sm:text-base text-amber-700">1. 마우스로 꾹 누르고 오른쪽으로 끌어봐!</div>`;
+
+            const rightBox = document.createElement('div');
+            rightBox.className = 'bg-sky-50/90 rounded-3xl p-5 border-4 border-dashed border-sky-300 min-h-[260px] flex flex-col items-center justify-center gap-2 transition';
+            rightBox.innerHTML = `
+                <div class="text-5xl">${cfg.mode === 'toys' ? '📦' : '🧺'}</div>
+                <div class="font-jua text-lg text-sky-700">2. ${boxTitle} 안에 놓아줘!</div>
+                <div id="basketStatus" class="clay-pill bg-white text-sky-600 font-jua text-sm px-3 py-1">담긴 개수: 0 / ${cfg.goal}</div>
+            `;
+
+            rightBox.ondragover = (e) => {
+                e.preventDefault();
+                rightBox.classList.add('bg-sky-100', 'border-sky-500', 'scale-[1.02]');
+            };
+            rightBox.ondragleave = () => {
+                rightBox.classList.remove('bg-sky-100', 'border-sky-500', 'scale-[1.02]');
+            };
+            rightBox.ondrop = (e) => {
+                e.preventDefault();
+                rightBox.classList.remove('bg-sky-100', 'border-sky-500', 'scale-[1.02]');
+                const id = e.dataTransfer.getData('text/plain');
+                const el = document.getElementById(id);
+                if (!el || el.dataset.done === '1') return;
+                el.dataset.done = '1';
+                el.draggable = false;
+                el.classList.add('opacity-50', 'scale-90');
+                rightBox.appendChild(el);
+                playSound('good');
+                document.getElementById('basketStatus').textContent = `담긴 개수: ${stageProgress + 1} / ${cfg.goal}`;
+                advanceStageProgress(1, '쏙! 상자 안에 아주 잘 옮겼어!');
+            };
+
+            list.forEach(f => {
+                const item = document.createElement('div');
+                item.id = f.id;
+                item.draggable = true;
+                item.className = 'clay-btn bg-gradient-to-r from-amber-100 to-yellow-100 px-3 py-2 font-jua text-sm sm:text-base text-slate-700 flex items-center gap-1.5 justify-center cursor-grab';
+                item.innerHTML = `<span class="text-xl">${f.icon}</span><span>${f.name}</span>`;
+                item.ondragstart = (e) => {
+                    e.dataTransfer.setData('text/plain', f.id);
+                    setMascotMessage('잘 잡았어! 그대로 오른쪽 상자 위에서 마우스 버튼을 놓아봐!');
+                };
+                leftBox.appendChild(item);
+            });
+
+            wrap.appendChild(leftBox);
+            wrap.appendChild(rightBox);
+            board.appendChild(wrap);
+        }
+
+        // [마우스 5] 열기구 마우스 휠 굴리기 (1단계 구름, 2단계 무지개 궁전, 3단계 우주)
+        function initMouseWheel(board, cfg) {
+            const skyBg = currentSubLevel === 1
+                ? 'from-sky-400 via-sky-200 to-emerald-200'
+                : currentSubLevel === 2
+                    ? 'from-pink-400 via-amber-200 to-sky-300'
+                    : 'from-indigo-950 via-purple-700 to-sky-400';
+
+            board.innerHTML = `
+                <div class="w-full max-w-2xl h-[340px] bg-gradient-to-b ${skyBg} rounded-3xl border-4 border-white relative overflow-hidden flex flex-col items-center justify-end p-6 shadow-inner">
+                    <div class="absolute top-4 left-6 text-white font-jua text-base bg-black/30 px-3.5 py-1 rounded-full">
+                        🎯 목적지: ${cfg.dest}
+                    </div>
+                    <div class="absolute top-6 right-8 text-3xl">${currentSubLevel === 3 ? '🪐 🌙 ⭐' : currentSubLevel === 2 ? '🌈 🏰' : '☀️ ☁️'}</div>
+                    <div class="absolute top-28 left-12 text-4xl opacity-80">☁️</div>
+                    <div class="absolute top-40 right-14 text-4xl opacity-80">☁️</div>
+
+                    <div id="hotAirBalloon" class="transition-transform duration-150 flex flex-col items-center mb-2" style="transform: translateY(0px);">
+                        <span class="text-6xl drop-shadow-lg">${currentSubLevel === 3 ? '🚀' : '🎈'}</span>
+                        <span class="clay-pill bg-white text-sky-700 font-jua text-xs px-2.5 py-0.5 mt-1">휠을 위로 데굴데굴!</span>
+                    </div>
+                </div>
+            `;
+
+            board.onwheel = (e) => {
+                e.preventDefault();
+                if (isStageFinished) return;
+                const delta = e.deltaY < 0 ? 12 : 4;
+                playSound('click');
+                advanceStageProgress(delta, `데굴데굴! ${cfg.dest}을(를) 향해 올라가고 있어!`);
+                const balloon = document.getElementById('hotAirBalloon');
+                if (balloon) {
+                    const lift = (stageProgress / cfg.goal) * 215;
+                    balloon.style.transform = `translateY(-${lift}px)`;
+                }
+            };
+        }
+
+        /* =========================================================================
+           7. 키보드 마을 5개 훈련 모듈 (각각 1·2·3단계 난이도 반영)
+           ========================================================================= */
+        // [키보드 1] 숫자키 & 기능키 (1단계 6개, 2단계 8개, 3단계 방향키 포함 10개)
+        function initKeyNumFunc(board, cfg) {
+            const levelTasks = {
+                1: [
+                    { key: '1', label: '숫자 1', hint: '위쪽 줄 왼쪽에 있는 숫자 [1]을 눌러봐!' },
+                    { key: '5', label: '숫자 5', hint: '위쪽 줄 가운데 있는 숫자 [5]를 눌러봐!' },
+                    { key: '9', label: '숫자 9', hint: '위쪽 줄 오른쪽에 있는 숫자 [9]를 눌러봐!' },
+                    { key: ' ', label: 'Space (띄어쓰기)', hint: '맨 아래 가장 긴 막대기 [Space] 키를 눌러봐!' },
+                    { key: 'Enter', label: 'Enter (엔터)', hint: '오른쪽에 있는 크고 뚱뚱한 [Enter] 키를 눌러봐!' },
+                    { key: 'Backspace', label: 'Backspace (지우기)', hint: '오른쪽 위 화살표 [← Backspace] 키를 눌러봐!' }
+                ],
+                2: [
+                    { key: '2', label: '숫자 2', hint: '숫자 [2]를 찾아 눌러보자!' },
+                    { key: '4', label: '숫자 4', hint: '숫자 [4]를 찾아 눌러보자!' },
+                    { key: '7', label: '숫자 7', hint: '숫자 [7]을 찾아 눌러보자!' },
+                    { key: '0', label: '숫자 0', hint: '숫자 9 오른쪽에 있는 숫자 [0]을 눌러보자!' },
+                    { key: ' ', label: 'Space (띄어쓰기)', hint: '긴 막대기 [Space] 키를 한 번 눌러보자!' },
+                    { key: 'Backspace', label: 'Backspace (지우기)', hint: '글자를 지우는 [← Backspace] 키를 눌러보자!' },
+                    { key: 'Enter', label: 'Enter (엔터)', hint: '줄을 바꾸는 [Enter] 키를 눌러보자!' },
+                    { key: '8', label: '숫자 8', hint: '마지막으로 숫자 [8]을 눌러보자!' }
+                ],
+                3: [
+                    { key: 'ArrowUp', label: '⬆️ 위쪽 화살표 (↑)', hint: '오른쪽 아래 방향키 중 [위쪽 화살표 ↑]를 눌러봐!' },
+                    { key: 'ArrowDown', label: '⬇️ 아래쪽 화살표 (↓)', hint: '방향키 중 [아래쪽 화살표 ↓]를 눌러봐!' },
+                    { key: 'ArrowLeft', label: '⬅️ 왼쪽 화살표 (←)', hint: '방향키 중 [왼쪽 화살표 ←]를 눌러봐!' },
+                    { key: 'ArrowRight', label: '➡️ 오른쪽 화살표 (→)', hint: '방향키 중 [오른쪽 화살표 →]를 눌러봐!' },
+                    { key: '3', label: '숫자 3', hint: '위쪽 줄 숫자 [3]을 눌러보자!' },
+                    { key: '6', label: '숫자 6', hint: '위쪽 줄 숫자 [6]을 눌러보자!' },
+                    { key: ' ', label: 'Space (띄어쓰기)', hint: '긴 [Space] 키를 눌러보자!' },
+                    { key: 'Backspace', label: 'Backspace (지우기)', hint: '[← Backspace] 키를 눌러보자!' },
+                    { key: '0', label: '숫자 0', hint: '숫자 [0]을 눌러보자!' },
+                    { key: 'Enter', label: 'Enter (엔터)', hint: '마무리로 [Enter] 키를 눌러보자!' }
+                ]
+            };
+
+            const tasks = levelTasks[currentSubLevel];
+            let idx = 0;
+
+            function renderTask() {
+                if (isStageFinished) return;
+                const t = tasks[idx];
+                setMascotMessage(t.hint);
+                board.innerHTML = `
+                    <div class="text-center flex flex-col items-center gap-5">
+                        <div class="clay-pill bg-amber-100 text-amber-800 font-jua px-4 py-1 text-base">
+                            ${currentSubLevel}단계 미션 (${idx + 1} / ${tasks.length})
+                        </div>
+                        <div class="keycap-3d highlight px-10 py-7 text-3xl sm:text-5xl text-slate-800">
+                            ${t.label}
+                        </div>
+                        <p class="text-sm font-bold text-slate-500">마우스가 아니라 키보드를 직접 눌러주세요!</p>
+                    </div>
+                `;
+            }
+
+            activeKeyListener = (e) => {
+                if (isStageFinished) return;
+                const targetKey = tasks[idx].key;
+                if (e.key === targetKey) {
+                    e.preventDefault();
+                    playSound('good');
+                    idx++;
+                    advanceStageProgress(1, '딩동댕! 정확한 키를 아주 잘 찾았어!');
+                    if (idx < tasks.length) renderTask();
+                } else {
+                    playSound('err');
+                    setMascotMessage(`조금 달라! [${tasks[idx].label}] 글쇠를 다시 찾아 눌러보자!`);
+                }
+            };
+
+            window.addEventListener('keydown', activeKeyListener);
+            renderTask();
+        }
+
+        // [키보드 2] 한글 자음·모음 자리 찾기 (1단계 기초 6개, 2단계 쌍자음·이중모음 8개, 3단계 10개)
+        function initKeyHangulJamo(board, cfg) {
+            const levelJamos = {
+                1: [
+                    { char: 'ㄱ', hand: '왼손 검지 (R 자리)' },
+                    { char: 'ㄴ', hand: '왼손 약지 (S 자리)' },
+                    { char: 'ㅁ', hand: '왼손 새끼 (A 자리)' },
+                    { char: 'ㅏ', hand: '오른손 검지 (K 자리)' },
+                    { char: 'ㅓ', hand: '오른손 검지 (J 자리)' },
+                    { char: 'ㅣ', hand: '오른손 중지 (L 자리)' }
+                ],
+                2: [
+                    { char: 'ㄲ', hand: 'Shift + ㄱ (R 자리)' },
+                    { char: 'ㄸ', hand: 'Shift + ㄷ (E 자리)' },
+                    { char: 'ㅃ', hand: 'Shift + ㅂ (Q 자리)' },
+                    { char: 'ㅆ', hand: 'Shift + ㅅ (T 자리)' },
+                    { char: 'ㅉ', hand: 'Shift + ㅈ (W 자리)' },
+                    { char: 'ㅐ', hand: '오른손 새끼 (O 자리)' },
+                    { char: 'ㅔ', hand: '오른손 새끼 (P 자리)' },
+                    { char: 'ㅗ', hand: '오른손 검지 (H 자리)' }
+                ],
+                3: [
+                    { char: 'ㅂ', hand: '왼손 새끼 (Q 자리)' },
+                    { char: 'ㅈ', hand: '왼손 약지 (W 자리)' },
+                    { char: 'ㄷ', hand: '왼손 중지 (E 자리)' },
+                    { char: 'ㅅ', hand: '왼손 검지 (T 자리)' },
+                    { char: 'ㅇ', hand: '왼손 중지 (D 자리)' },
+                    { char: 'ㅎ', hand: '왼손 검지 (G 자리)' },
+                    { char: 'ㅜ', hand: '오른손 검지 (N 자리)' },
+                    { char: 'ㅡ', hand: '오른손 중지 (M 자리)' },
+                    { char: 'ㅑ', hand: '오른손 중지 (I 자리)' },
+                    { char: 'ㅛ', hand: '오른손 검지 (Y 자리)' }
+                ]
+            };
+
+            const jamos = levelJamos[currentSubLevel];
+            let idx = 0;
+
+            function renderJamo() {
+                if (isStageFinished) return;
+                const item = jamos[idx];
+                board.innerHTML = `
+                    <div class="text-center flex flex-col items-center gap-4 w-full max-w-md">
+                        <div class="clay-pill bg-pink-100 text-pink-700 font-jua px-4 py-1 text-sm sm:text-base">
+                            ${currentSubLevel}단계 힌트: ${item.hand}
+                        </div>
+                        <div class="keycap-3d highlight w-32 h-32 flex items-center justify-center text-6xl">
+                            ${item.char}
+                        </div>
+                        <input type="text" id="jamoInput" autocomplete="off" placeholder="여기를 누르고 '${item.char}' 입력!"
+                            class="w-64 text-center font-jua text-3xl py-3 px-4 rounded-2xl border-4 border-pink-300 focus:outline-none focus:border-indigo-500 bg-white shadow-inner">
+                    </div>
+                `;
+                const input = document.getElementById('jamoInput');
+                input.focus();
+                input.oninput = () => {
+                    const val = input.value.trim();
+                    if (!val) return;
+                    if (val.includes(item.char)) {
+                        playSound('good');
+                        idx++;
+                        advanceStageProgress(1, `참 잘했어! [${item.char}] 자리에 익숙해졌구나!`);
+                        if (idx < jamos.length) renderJamo();
+                    } else {
+                        playSound('err');
+                        input.value = '';
+                        setMascotMessage(`영어가 나왔다면 키보드의 [한/영] 키를 한 번 누른 뒤 '${item.char}'를 쳐보자!`);
+                    }
+                };
+            }
+            renderJamo();
+        }
+
+        // [키보드 3, 4, 5] 한글 낱말 / 영어 단어 / 특수기호 입력 (1·2·3단계별 단어 세트)
+        function initKeyTextInput(board, mode, cfg) {
+            const wordSets = {
+                hangul: {
+                    1: [
+                        { emoji: '🍎', word: '사과', tip: '[1단계] 한글 상태로 "사과"를 쓰고 Enter를 눌러봐!' },
+                        { emoji: '🦋', word: '나비', tip: '예쁜 "나비"를 입력하고 Enter를 눌러봐!' },
+                        { emoji: '🐰', word: '토끼', tip: '쌍기역(ㄲ)은 Shift를 누른 채 ㄱ을 누르면 돼!' },
+                        { emoji: '🏫', word: '학교', tip: '우리가 다니는 "학교"를 입력해 보자!' },
+                        { emoji: '🐶', word: '강아지', tip: '귀여운 "강아지"를 입력하고 Enter!' }
+                    ],
+                    2: [
+                        { emoji: '🌈', word: '무지개', tip: '[2단계] 일곱 빛깔 "무지개"를 입력해 보자!' },
+                        { emoji: '🐘', word: '코끼리', tip: '코가 긴 "코끼리"를 입력하고 Enter!' },
+                        { emoji: '🍓', word: '딸기우유', tip: '달콤한 "딸기우유" 네 글자를 입력해 보자!' },
+                        { emoji: '🚀', word: '우주여행', tip: '신나는 "우주여행"을 입력하고 Enter!' },
+                        { emoji: '🌻', word: '해바라기', tip: '활짝 웃는 "해바라기"를 입력해 보자!' },
+                        { emoji: '🧸', word: '곰돌이인형', tip: '다섯 글자 "곰돌이인형"에 도전해 보자!' }
+                    ],
+                    3: [
+                        { emoji: '👋', word: '안녕하세요', tip: '[3단계 도전] 반갑게 인사하는 "안녕하세요"를 써 보자!' },
+                        { emoji: '🏫', word: '우리 학교', tip: 'Space 키로 띄어쓰기해서 "우리 학교"를 입력해 보자!' },
+                        { emoji: '👏', word: '참 잘했어요', tip: 'Space로 띄어서 "참 잘했어요"를 입력해 보자!' },
+                        { emoji: '💖', word: '사랑합니다', tip: '따뜻한 마음 "사랑합니다"를 입력해 보자!' },
+                        { emoji: '🐿️', word: '도토리 친구', tip: 'Space로 띄어서 "도토리 친구"를 입력해 보자!' },
+                        { emoji: '🏆', word: '나는 입력 박사', tip: '마지막 도전! "나는 입력 박사"를 멋지게 써 보자!' }
+                    ]
+                },
+                english: {
+                    1: [
+                        { emoji: '🅰️', word: 'apple', tip: '[1단계] [한/영] 키를 눌러 영어로 바꾼 뒤 "apple"을 써보자!' },
+                        { emoji: '🐱', word: 'cat', tip: '귀여운 고양이 "cat"을 입력하고 Enter!' },
+                        { emoji: '🐶', word: 'dog', tip: '멍멍 강아지 "dog"를 입력하고 Enter!' },
+                        { emoji: '☀️', word: 'sun', tip: '반짝 해님 "sun"을 입력하고 Enter!' },
+                        { emoji: '⭐', word: 'star', tip: '밤하늘 별 "star"를 입력하고 Enter!' }
+                    ],
+                    2: [
+                        { emoji: '🍌', word: 'banana', tip: '[2단계] 노란 바나나 "banana"를 입력해 보자!' },
+                        { emoji: '🐰', word: 'rabbit', tip: '깡총 토끼 "rabbit"을 입력하고 Enter!' },
+                        { emoji: '🏫', word: 'school', tip: '즐거운 학교 "school"을 입력해 보자!' },
+                        { emoji: '🌈', word: 'rainbow', tip: '일곱 빛깔 무지개 "rainbow"를 입력해 보자!' },
+                        { emoji: '🐼', word: 'panda', tip: '귀여운 판다 "panda"를 입력하고 Enter!' },
+                        { emoji: '👑', word: 'prince', tip: '동화 속 왕자님 "prince"를 입력해 보자!' }
+                    ],
+                    3: [
+                        { emoji: '🍎', word: 'Apple', tip: '[3단계 도전] 첫 글자 A를 Shift+a로 대문자로 만들어 "Apple"을 써보자!' },
+                        { emoji: '🇰🇷', word: 'Korea', tip: '우리나라 "Korea" (K는 대문자!)를 입력해 보자!' },
+                        { emoji: '😊', word: 'Happy', tip: '행복한 "Happy" (H는 대문자!)를 입력해 보자!' },
+                        { emoji: '🦁', word: 'Lion', tip: '멋진 사자 "Lion" (L은 대문자!)을 입력해 보자!' },
+                        { emoji: '🚀', word: 'Rocket', tip: '우주 로켓 "Rocket" (R은 대문자!)을 입력해 보자!' },
+                        { emoji: '🎉', word: 'Good job', tip: '마지막 도전! 띄어쓰기 포함 "Good job"을 입력해 보자!' }
+                    ]
+                },
+                symbol: {
+                    1: [
+                        { emoji: '❗', word: '!', tip: '[1단계] Shift 키를 꾹 누른 채 숫자 [1] 키를 눌러 느낌표(!)를 만들어봐!' },
+                        { emoji: '❓', word: '?', tip: 'Shift 키를 꾹 누른 채 오른쪽 아래 [/] 키를 눌러 물음표(?)를 만들어봐!' },
+                        { emoji: '📧', word: '@', tip: 'Shift 키를 꾹 누른 채 숫자 [2] 키를 눌러 골뱅이(@)를 만들어봐!' },
+                        { emoji: '#️⃣', word: '#', tip: 'Shift 키를 꾹 누른 채 숫자 [3] 키를 눌러 우물정(#)을 만들어봐!' },
+                        { emoji: '〰️', word: '~', tip: 'Shift 키를 꾹 누른 채 숫자 1 왼쪽 키(~)를 눌러 물결표를 만들어봐!' }
+                    ],
+                    2: [
+                        { emoji: '💲', word: '$', tip: '[2단계] Shift + 숫자 [4] 키를 눌러 달러 기호($)를 만들어봐!' },
+                        { emoji: '💯', word: '%', tip: 'Shift + 숫자 [5] 키를 눌러 퍼센트(%)를 만들어봐!' },
+                        { emoji: '🤝', word: '&', tip: 'Shift + 숫자 [7] 키를 눌러 앤드 기호(&)를 만들어봐!' },
+                        { emoji: '🌟', word: '*', tip: 'Shift + 숫자 [8] 키를 눌러 별표(*)를 만들어봐!' },
+                        { emoji: ' parentheses', word: '()', tip: 'Shift + [9]와 Shift + [0]을 차례로 눌러 괄호 () 를 만들어봐!' },
+                        { emoji: '➕', word: '+=', tip: '오른쪽 위 [+] (Shift + =)와 [=] 키를 눌러 "+="를 만들어봐!' }
+                    ],
+                    3: [
+                        { emoji: '😊', word: '^_^', tip: '[3단계 도전] Shift+6(^)과 Shift+빼기(_)를 조합해 웃는 얼굴 "^_^"을 만들어봐!' },
+                        { emoji: '😮', word: '^o^', tip: '반가운 표정 "^o^" (가운데는 영어 소문자 o)를 만들어봐!' },
+                        { emoji: '😆', word: '>_<', tip: 'Shift+마침표(>)와 Shift+쉼표(<)를 사용해 ">_<" 표정을 만들어봐!' },
+                        { emoji: '🥳', word: '(*^_^*)', tip: '괄호와 별표(*)까지 넣어서 귀여운 "(*^_^*)" 표정을 완성해 보자!' },
+                        { emoji: '🎊', word: '100%!', tip: '숫자 100 뒤에 퍼센트(%)와 느낌표(!)를 붙여 "100%!"를 만들어보자!' }
+                    ]
+                }
+            };
+
+            const list = wordSets[mode][currentSubLevel];
+            let idx = 0;
+
+            function renderWord() {
+                if (isStageFinished) return;
+                const item = list[idx];
+                setMascotMessage(item.tip);
+
+                board.innerHTML = `
+                    <div class="text-center flex flex-col items-center gap-4 w-full max-w-md">
+                        <div class="clay-pill bg-indigo-100 text-indigo-700 font-jua px-4 py-1 text-sm">
+                            ${currentSubLevel}단계 문제 (${idx + 1} / ${list.length})
+                        </div>
+                        <div class="text-5xl sm:text-6xl drop-shadow">${item.emoji}</div>
+                        <div class="clay-panel px-8 py-4 bg-amber-50">
+                            <div class="text-xs font-bold text-slate-400 mb-1">똑같이 따라 쓸 글자</div>
+                            <div class="font-jua text-3xl sm:text-5xl text-indigo-600 tracking-wider">${item.word}</div>
+                        </div>
+
+                        <div class="flex items-center gap-2 w-full justify-center">
+                            <input type="text" id="wordTypingInput" autocomplete="off" placeholder="여기에 똑같이 입력!"
+                                class="w-64 text-center font-jua text-2xl sm:text-3xl py-3 px-4 rounded-2xl border-4 border-indigo-300 focus:outline-none focus:border-pink-400 bg-white shadow-inner">
+                            <button id="submitWordBtn" class="clay-btn bg-gradient-to-b from-emerald-400 to-emerald-500 text-white font-jua px-5 py-3.5 text-lg">
+                                확인 ↵
+                            </button>
+                        </div>
+                    </div>
+                `;
+
+                const input = document.getElementById('wordTypingInput');
+                const submitBtn = document.getElementById('submitWordBtn');
+                input.focus();
+
+                const checkAnswer = () => {
+                    const typed = input.value.trim();
+                    // 3단계 영어는 대소문자까지 정확히 비교, 1·2단계 영어는 소문자 허용
+                    const isMatch = (mode === 'english' && currentSubLevel < 3)
+                        ? typed.toLowerCase() === item.word.toLowerCase()
+                        : typed === item.word;
+
+                    if (isMatch) {
+                        playSound('good');
+                        idx++;
+                        advanceStageProgress(1, `딩동댕! "${item.word}"를 완벽하게 입력했어!`);
+                        if (idx < list.length) renderWord();
+                    } else {
+                        playSound('err');
+                        setMascotMessage(`앗, 글자가 조금 달라! "${item.word}"와 띄어쓰기·대소문자까지 똑같은지 확인해 보자!`);
+                        input.focus();
+                    }
+                };
+
+                submitBtn.onclick = checkAnswer;
+                input.onkeydown = (e) => {
+                    if (e.key === 'Enter') {
+                        e.preventDefault();
+                        checkAnswer();
+                    }
+                };
+            }
+
+            renderWord();
+        }
+
+        // 초기 실행
+        window.onload = function () {
+            loadProgress();
+            renderVillageMap();
+        };
+    </script>
+</body>
+</html>
